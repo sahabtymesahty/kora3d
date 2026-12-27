@@ -115,6 +115,9 @@
   #diag{position:fixed;top:max(6px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));z-index:80;
     font:600 10px/1.4 ui-monospace,Menlo,monospace;color:#9fe8b0;background:rgba(4,8,14,.62);
     padding:3px 7px;border-radius:6px;border:1px solid rgba(255,255,255,.12);pointer-events:none;letter-spacing:.02em}
+  #btn-sound{position:fixed;top:calc(max(6px,env(safe-area-inset-top)) + 26px);left:calc(max(8px,env(safe-area-inset-left)) + 92px);
+    z-index:80;font:700 10px/1 system-ui,sans-serif;color:#dbe6f5;background:rgba(10,16,26,.75);
+    border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:6px 8px;pointer-events:auto}
   #btn-quality{position:fixed;top:calc(max(6px,env(safe-area-inset-top)) + 26px);left:max(8px,env(safe-area-inset-left));
     z-index:80;font:700 10px/1 system-ui,sans-serif;color:#dbe6f5;background:rgba(10,16,26,.75);
     border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:6px 8px;pointer-events:auto}
@@ -192,6 +195,7 @@
 
 <div id="diag" dir="ltr"><span id="fps">--</span> FPS · <span id="calls">--</span> calls</div>
 <button id="btn-quality">الجودة: متوسطة</button>
+<button id="btn-sound">الصوت: شغال</button>
 <div id="errbar"></div>
 <div id="banner" dir="ltr"></div>
 
@@ -33767,6 +33771,123 @@ var input = {
   passPressed: false,
   shootReleased: false
 };
+var audio = { ctx: null, master: null, crowd: null, muted: false };
+function initAudio() {
+  if (audio.ctx) {
+    if (audio.ctx.state === "suspended") audio.ctx.resume();
+    return;
+  }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  const ctx = new AC();
+  const master = ctx.createGain();
+  master.gain.value = audio.muted ? 0 : 0.85;
+  master.connect(ctx.destination);
+  const len = Math.floor(ctx.sampleRate * 4);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random() * 2 - 1;
+    last = (last + 0.02 * w) / 1.02;
+    d[i] = last * 3.2;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.value = 620;
+  bp.Q.value = 0.7;
+  const cg = ctx.createGain();
+  cg.gain.value = 0.055;
+  src.connect(bp);
+  bp.connect(cg);
+  cg.connect(master);
+  src.start();
+  audio.ctx = ctx;
+  audio.master = master;
+  audio.crowd = cg;
+}
+function noiseBurst(dur, freq, q, gain, type = "bandpass") {
+  const ctx = audio.ctx;
+  if (!ctx) return;
+  const n = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(gain, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(1e-4, ctx.currentTime + dur);
+  src.connect(f);
+  f.connect(g);
+  g.connect(audio.master);
+  src.start();
+}
+function sfxKick(power = 1) {
+  if (!audio.ctx) return;
+  noiseBurst(0.09, 900 + power * 500, 1.2, 0.16 * power + 0.05);
+  const ctx = audio.ctx;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = "sine";
+  o.frequency.setValueAtTime(150, ctx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(60, ctx.currentTime + 0.12);
+  g.gain.setValueAtTime(0.18 * power + 0.04, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(1e-4, ctx.currentTime + 0.14);
+  o.connect(g);
+  g.connect(audio.master);
+  o.start();
+  o.stop(ctx.currentTime + 0.15);
+}
+function sfxWhistle() {
+  const ctx = audio.ctx;
+  if (!ctx) return;
+  for (let k = 0; k < 2; k++) {
+    const t0 = ctx.currentTime + k * 0.26;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "square";
+    o.frequency.setValueAtTime(2100, t0);
+    o.frequency.setValueAtTime(2350, t0 + 0.07);
+    const lfo = ctx.createOscillator();
+    const lg = ctx.createGain();
+    lfo.frequency.value = 28;
+    lg.gain.value = 90;
+    lfo.connect(lg);
+    lg.connect(o.frequency);
+    g.gain.setValueAtTime(1e-4, t0);
+    g.gain.exponentialRampToValueAtTime(0.09, t0 + 0.03);
+    g.gain.exponentialRampToValueAtTime(1e-4, t0 + 0.22);
+    o.connect(g);
+    g.connect(audio.master);
+    o.start(t0);
+    o.stop(t0 + 0.24);
+    lfo.start(t0);
+    lfo.stop(t0 + 0.24);
+  }
+}
+function sfxNet() {
+  noiseBurst(0.28, 2600, 0.8, 0.13, "highpass");
+}
+function sfxCrowdSwell() {
+  const ctx = audio.ctx;
+  if (!ctx || !audio.crowd) return;
+  const t = ctx.currentTime;
+  audio.crowd.gain.cancelScheduledValues(t);
+  audio.crowd.gain.setValueAtTime(audio.crowd.gain.value, t);
+  audio.crowd.gain.linearRampToValueAtTime(0.22, t + 0.35);
+  audio.crowd.gain.linearRampToValueAtTime(0.055, t + 3.2);
+}
+function sfxSave() {
+  noiseBurst(0.12, 500, 1, 0.1);
+}
 var ASSET = (p) => globalThis.__ASSETS && globalThis.__ASSETS[p] || p;
 var loader = new GLTFLoader();
 var loadingEl = document.getElementById("loading");
@@ -34123,6 +34244,7 @@ function updateBall(dt) {
       gk.kickTimer = 0.9;
     }
     showBanner("SAVE!");
+    sfxSave();
     break;
   }
   const near = nearestPlayerToBall(null, 1.15);
@@ -34171,6 +34293,7 @@ function updateBall(dt) {
   ballShadow.material.opacity = 0.3 / (1 + bh * 0.6);
 }
 function kickBall(p, dirX, dirZ, speed, lift, spin = 0) {
+  sfxKick(clamp2(speed / 30, 0.25, 1));
   ball.vel.set(dirX * speed, lift, dirZ * speed);
   ball.spin.set(0, spin, 0);
   ball.owner = null;
@@ -34443,6 +34566,9 @@ function checkGoal() {
   game.score[scoring]++;
   updateScoreboard();
   showBanner(scoring === 0 ? "GOAL!  SAYED FC" : "GOAL!  RIYADH UNITED");
+  sfxWhistle();
+  sfxNet();
+  sfxCrowdSwell();
   game.celebrating = 2.6;
   for (const p of game.players) {
     if (p.team === scoring) {
@@ -34653,6 +34779,11 @@ function startMatch() {
   document.getElementById("hud").classList.add("show");
   game.running = true;
   game.started = true;
+  initAudio();
+  if (audio.ctx) {
+    sfxWhistle();
+    sfxCrowdSwell();
+  }
   resetKickoff(0);
   clock.getDelta();
 }
@@ -34666,6 +34797,13 @@ function startMatch() {
   renderCards();
   document.getElementById("btn-start").addEventListener("click", startMatch);
   document.getElementById("btn-restart").addEventListener("click", () => location.reload());
+  const sBtn = document.getElementById("btn-sound");
+  if (sBtn) sBtn.addEventListener("click", () => {
+    initAudio();
+    audio.muted = !audio.muted;
+    if (audio.master) audio.master.gain.value = audio.muted ? 0 : 0.85;
+    sBtn.textContent = audio.muted ? "\u0627\u0644\u0635\u0648\u062A: \u0645\u0642\u0641\u0648\u0644" : "\u0627\u0644\u0635\u0648\u062A: \u0634\u063A\u0627\u0644";
+  });
   const qBtn = document.getElementById("btn-quality");
   if (qBtn) qBtn.addEventListener("click", () => {
     QUALITY.auto = false;
@@ -34685,6 +34823,7 @@ function startMatch() {
   window.__game = game;
   window.__input = input;
   window.__quality = QUALITY;
+  window.__audio = audio;
   window.__sim = (secs) => {
     const dt = 1 / 60;
     for (let t = 0; t < secs; t += dt) {
