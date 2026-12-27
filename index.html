@@ -29,7 +29,7 @@
   #loading-bar{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#f5c451,#fff3c4);transition:width .25s}
 
   /* ---------------- menu ---------------- */
-  #menu{position:fixed;inset:0;display:none;flex-direction:column;justify-content:space-between;
+  #menu{position:fixed;inset:0;display:none;flex-direction:column;
     background:linear-gradient(180deg,rgba(3,5,10,.86) 0%,rgba(3,5,10,.35) 35%,rgba(3,5,10,.75) 78%,rgba(3,5,10,.96) 100%);
     z-index:50;padding:max(14px,env(safe-area-inset-top)) 0 max(14px,env(safe-area-inset-bottom));}
   #menu.show{display:flex}
@@ -40,13 +40,14 @@
     background:linear-gradient(180deg,#fff,#f5c451 70%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent}
   .menu-top p{margin:6px 0 0;font-size:12px;color:#93a6c2}
 
-  .teams{display:flex;flex-direction:column;gap:10px;padding:0 12px}
+  .menu-top{flex:0 0 auto}
+  .teams{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:0 12px}
   .team-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.12em;color:#cdd8e8}
   .dot{width:10px;height:10px;border-radius:3px}
-  .cards{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
+  .cards{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 6px;scrollbar-width:none;flex:0 0 auto}
   .cards::-webkit-scrollbar{display:none}
 
-  .card{position:relative;flex:0 0 auto;width:clamp(96px,23vw,132px);aspect-ratio:.72;
+  .card{position:relative;flex:0 0 auto;height:clamp(88px,20vh,188px);width:auto;aspect-ratio:.72;
     border-radius:12px;overflow:hidden;background:#0d1320;border:1px solid rgba(245,196,81,.35);
     box-shadow:0 8px 20px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.06)}
   .card .ph{position:absolute;inset:0;background-size:cover;background-position:50% 18%;
@@ -61,7 +62,8 @@
   .card .num{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:9px;color:#a9bad2}
   .card.gold{border-color:rgba(245,196,81,.85);box-shadow:0 10px 26px rgba(245,196,81,.18),0 8px 20px rgba(0,0,0,.6)}
 
-  .menu-bottom{padding:0 16px;display:flex;flex-direction:column;gap:10px;align-items:center}
+  .menu-bottom{flex:0 0 auto;padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;align-items:center;
+    background:linear-gradient(180deg,rgba(3,5,10,0),rgba(3,5,10,.92) 45%)}
   #btn-start{width:min(420px,92vw);padding:16px;border:0;border-radius:16px;font-size:17px;font-weight:900;
     letter-spacing:.12em;color:#12100a;cursor:pointer;
     background:linear-gradient(180deg,#ffe9a8,#f5c451 45%,#c9962a);
