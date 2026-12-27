@@ -33692,8 +33692,8 @@ function fitView() {
   const h = Math.max(240, innerHeight);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  const baseFov = 50, baseAspect = 16 / 9;
-  camera.fov = camera.aspect > baseAspect ? 2 * Math.atan(Math.tan(baseFov * Math.PI / 360) * (baseAspect / camera.aspect)) * 180 / Math.PI : baseFov;
+  const baseFov = 50;
+  camera.fov = camera.aspect < 1 ? baseFov + 8 : baseFov;
   camera.updateProjectionMatrix();
   const rot = document.getElementById("rotate");
   if (rot) rot.classList.toggle("show", h > w && IS_TOUCH);
