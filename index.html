@@ -195,7 +195,7 @@
   </div>
 </div>
 
-<div id="diag" dir="ltr"><span id="fps">--</span> FPS · <span id="calls">--</span> calls</div>
+<div id="diag" dir="ltr">v3 · <span id="fps">--</span> FPS · <span id="calls">--</span> calls</div>
 <button id="btn-quality">الجودة: متوسطة</button>
 <button id="btn-sound">الصوت: شغال</button>
 <div id="errbar"></div>
@@ -32772,21 +32772,31 @@ var PITCH = {
   goalDepth: 1.9
 };
 function grassTexture() {
-  const W = 1024, H = 700;
+  const W = 2048, H = 1400;
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
   const g = c.getContext("2d");
-  const bands = 14;
+  const bands = 18;
   for (let i = 0; i < bands; i++) {
     const x = i * W / bands;
-    g.fillStyle = i % 2 ? "#2c6b35" : "#255c2d";
+    g.fillStyle = i % 2 ? "#2f7d3a" : "#21602a";
     g.fillRect(x, 0, W / bands + 1, H);
+  }
+  for (let i = 0; i < 40; i++) {
+    const px = Math.random() * W, py = Math.random() * H, r = 60 + Math.random() * 220;
+    const gr = g.createRadialGradient(px, py, 0, px, py, r);
+    gr.addColorStop(0, "rgba(150,190,120,0.10)");
+    gr.addColorStop(1, "rgba(150,190,120,0)");
+    g.fillStyle = gr;
+    g.beginPath();
+    g.arc(px, py, r, 0, Math.PI * 2);
+    g.fill();
   }
   const img = g.getImageData(0, 0, W, H);
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) {
-    const n = (Math.random() - 0.5) * 14;
+    const n = (Math.random() - 0.5) * 18;
     d[i] += n;
     d[i + 1] += n * 1.2;
     d[i + 2] += n * 0.7;
@@ -32859,8 +32869,8 @@ function netTexture() {
   c.width = c.height = S;
   const g = c.getContext("2d");
   g.clearRect(0, 0, S, S);
-  g.strokeStyle = "rgba(255,255,255,0.75)";
-  g.lineWidth = 1.5;
+  g.strokeStyle = "rgba(255,255,255,0.9)";
+  g.lineWidth = 2;
   for (let i = 0; i <= S; i += 12) {
     g.beginPath();
     g.moveTo(i, 0);
@@ -32904,7 +32914,7 @@ function buildStadium(scene2) {
   surround.position.y = -0.02;
   surround.receiveShadow = true;
   scene2.add(surround);
-  const lineMat = new MeshBasicMaterial({ color: "#f2f4ee", transparent: true, opacity: 0.92 });
+  const lineMat = new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 1 });
   const line = (w, h, x, z, rot = 0) => {
     const m = new Mesh(new PlaneGeometry(w, h), lineMat);
     m.rotation.x = -Math.PI / 2;
@@ -32912,7 +32922,7 @@ function buildStadium(scene2) {
     m.position.set(x, 0.012, z);
     scene2.add(m);
   };
-  const t = 0.14;
+  const t = 0.19;
   line(L, t, 0, -halfW);
   line(L, t, 0, halfW);
   line(t, W, -halfL, 0);
@@ -32944,22 +32954,23 @@ function buildStadium(scene2) {
   const netMat = new MeshStandardMaterial({
     map: netTexture(),
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.78,
     side: DoubleSide,
     depthWrite: false,
-    roughness: 1
+    roughness: 1,
+    color: "#ffffff"
   });
-  netMat.map.repeat.set(6, 3);
+  netMat.map.repeat.set(9, 5);
   for (const s of [-1, 1]) {
     const x = s * halfL;
     const g = new Group();
     for (const z of [-GW / 2, GW / 2]) {
-      const post = new Mesh(new CylinderGeometry(0.07, 0.07, GH, 10), postMat);
+      const post = new Mesh(new CylinderGeometry(0.085, 0.085, GH, 12), postMat);
       post.position.set(0, GH / 2, z);
       post.castShadow = true;
       g.add(post);
     }
-    const bar = new Mesh(new CylinderGeometry(0.07, 0.07, GW, 10), postMat);
+    const bar = new Mesh(new CylinderGeometry(0.085, 0.085, GW, 12), postMat);
     bar.rotation.x = Math.PI / 2;
     bar.position.set(0, GH, 0);
     g.add(bar);
@@ -33098,9 +33109,9 @@ function buildStadium(scene2) {
     scene2.add(spot2.target);
     lights.push(spot2);
   });
-  const hemi = new HemisphereLight(9348822, 1780248, 0.85);
+  const hemi = new HemisphereLight(10335456, 1912602, 1);
   scene2.add(hemi);
-  const key = new DirectionalLight(16774368, 2.1);
+  const key = new DirectionalLight(16774886, 2.8);
   key.position.set(18, 40, 12);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -33113,9 +33124,12 @@ function buildStadium(scene2) {
   key.shadow.bias = -6e-4;
   key.shadow.normalBias = 0.02;
   scene2.add(key);
-  const fill = new DirectionalLight(11060479, 0.45);
+  const fill = new DirectionalLight(11060479, 0.55);
   fill.position.set(-20, 18, -25);
   scene2.add(fill);
+  const rim = new DirectionalLight(16770744, 0.6);
+  rim.position.set(-15, 22, 30);
+  scene2.add(rim);
   return { key, lights };
 }
 
@@ -33511,6 +33525,7 @@ var Player = class {
     this.current = null;
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.facing;
+    this.root.scale.setScalar(1.24);
   }
   setClips(clips) {
     for (const [name, clip] of Object.entries(clips)) {
@@ -33671,13 +33686,13 @@ function updatePerf(dt) {
 }
 var scene = new Scene();
 scene.fog = new Fog(66e4, 110, 260);
-var camera = new PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 500);
+var camera = new PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 500);
 function fitView() {
   const w = Math.max(320, innerWidth);
   const h = Math.max(240, innerHeight);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  const baseFov = 45, baseAspect = 16 / 9;
+  const baseFov = 50, baseAspect = 16 / 9;
   camera.fov = camera.aspect > baseAspect ? 2 * Math.atan(Math.tan(baseFov * Math.PI / 360) * (baseAspect / camera.aspect)) * 180 / Math.PI : baseFov;
   camera.updateProjectionMatrix();
   const rot = document.getElementById("rotate");
@@ -33724,14 +33739,14 @@ function ballTexture() {
   return t;
 }
 var ball = {
-  pos: new Vector3(0, 0.11, 0),
+  pos: new Vector3(0, 0.145, 0),
   vel: new Vector3(),
   spin: new Vector3(),
-  radius: 0.11,
+  radius: 0.145,
   owner: null,
   lastTouch: null,
   mesh: new Mesh(
-    new SphereGeometry(0.11, 24, 18),
+    new SphereGeometry(0.145, 24, 18),
     new MeshStandardMaterial({ map: ballTexture(), roughness: 0.45, metalness: 0.02 })
   )
 };
@@ -33982,42 +33997,46 @@ function setupInput() {
   const joystick = document.getElementById("joystick");
   const knob = document.getElementById("knob");
   let joyId = null, cx = 0, cy = 0, R = 58;
+  const applyJoy = (clientX, clientY) => {
+    const dx = clientX - cx, dy = clientY - cy;
+    const len = Math.hypot(dx, dy) || 1;
+    const cl = Math.min(len, R);
+    const nx = dx / len * (cl / R), ny = dy / len * (cl / R);
+    knob.style.transform = `translate(${dx / len * cl}px, ${dy / len * cl}px)`;
+    const mag = Math.hypot(nx, ny);
+    if (mag < 0.1) {
+      input.move.set(0, 0);
+      return;
+    }
+    const scaled = Math.min(1, (mag - 0.1) / 0.55);
+    input.move.set(nx / mag * scaled, ny / mag * scaled);
+  };
   const startJoy = (e) => {
-    const t = e.changedTouches ? e.changedTouches[0] : e;
-    joyId = t.identifier ?? "mouse";
+    joyId = e.pointerId;
     const r = joystick.getBoundingClientRect();
     cx = r.left + r.width / 2;
     cy = r.top + r.height / 2;
     R = r.width / 2;
-    moveJoy(e);
+    try {
+      joystick.setPointerCapture(joyId);
+    } catch (err) {
+    }
+    applyJoy(e.clientX, e.clientY);
   };
   const moveJoy = (e) => {
-    const list = e.changedTouches ? Array.from(e.changedTouches) : [e];
-    const t = list.find((x) => (x.identifier ?? "mouse") === joyId);
-    if (!t) return;
-    let dx = t.clientX - cx, dy = t.clientY - cy;
-    const len = Math.hypot(dx, dy) || 1;
-    const cl = Math.min(len, R);
-    dx = dx / len * cl;
-    dy = dy / len * cl;
-    knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    input.move.set(dx / R, dy / R);
+    if (e.pointerId === joyId) applyJoy(e.clientX, e.clientY);
   };
-  const endJoy = () => {
+  const endJoy = (e) => {
+    if (e && e.pointerId !== void 0 && e.pointerId !== joyId) return;
     joyId = null;
     knob.style.transform = "translate(0,0)";
     input.move.set(0, 0);
   };
-  joystick.addEventListener("touchstart", startJoy, { passive: true });
-  joystick.addEventListener("touchmove", moveJoy, { passive: true });
-  joystick.addEventListener("touchend", endJoy);
-  joystick.addEventListener("mousedown", startJoy);
-  addEventListener("mousemove", (e) => {
-    if (joyId === "mouse") moveJoy(e);
-  });
-  addEventListener("mouseup", () => {
-    if (joyId === "mouse") endJoy();
-  });
+  joystick.addEventListener("pointerdown", startJoy);
+  joystick.addEventListener("pointermove", moveJoy);
+  joystick.addEventListener("pointerup", endJoy);
+  joystick.addEventListener("pointercancel", endJoy);
+  joystick.addEventListener("lostpointercapture", endJoy);
   const bind = (id, onDown, onUp) => {
     const el = document.getElementById(id);
     el.addEventListener("touchstart", (e) => {
@@ -34044,7 +34063,10 @@ function setupInput() {
   });
   bind("btn-shoot", () => {
     input.shootHeld = true;
+    input.shootDownAt = performance.now();
   }, () => {
+    const held = (performance.now() - (input.shootDownAt || 0)) / 1e3;
+    if (held < 0.16) input.shootPower = 0.42;
     input.shootHeld = false;
     input.shootReleased = true;
   });
@@ -34091,7 +34113,7 @@ function updatePlayer(p, dt, moveVec) {
   p.sprinting = p.sprinting && p.stamina > 0.06;
   const speed = playerSpeed(p);
   const desired = tmpV.set(moveVec.x, 0, moveVec.y).multiplyScalar(speed);
-  const accel = moveVec.lengthSq() > 0.01 ? 34 : 46;
+  const accel = moveVec.lengthSq() > 0.01 ? 60 : 70;
   p.vel.x += (desired.x - p.vel.x) * Math.min(1, accel * dt / 8);
   p.vel.z += (desired.z - p.vel.z) * Math.min(1, accel * dt / 8);
   p.pos.x += p.vel.x * dt;
@@ -34105,7 +34127,7 @@ function updatePlayer(p, dt, moveVec) {
     let d = want - p.facing;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
-    p.facing += clamp2(d, -dt * 9, dt * 9);
+    p.facing += clamp2(d, -dt * 12, dt * 12);
   }
 }
 function chooseAnim(p, dt) {
@@ -34654,23 +34676,27 @@ var camInit = false;
 function updateCamera(dt) {
   const p = game.controlled || game.players[0];
   const dir = attackDir(p.team);
-  const focus = tmpV.copy(ball.pos).multiplyScalar(0.8).addScaledVector(p.pos, 0.2);
-  const rawX = focus.x - dir * 14.5;
-  const behind = Math.max(0, Math.abs(rawX) - HALF_L);
-  const camX = behind > 0 ? Math.sign(rawX) * Math.min(Math.abs(rawX), HALF_L + 6.5) : rawX;
-  const camY = 9.4 + Math.min(behind, 7) * 1.05;
+  const focus = tmpV.copy(ball.pos).multiplyScalar(0.78).addScaledVector(p.pos, 0.22);
+  const rawX = focus.x - dir * 18;
+  const camX = Math.abs(rawX) > HALF_L + 8 ? Math.sign(rawX) * (HALF_L + 8) : rawX;
+  const behind = Math.max(0, Math.abs(camX) - (HALF_L - 1));
+  const camY = 13.4 + Math.min(behind, 8) * 0.95;
   const desired = tmpV2.set(
     camX,
     camY,
-    clamp2(focus.z * 0.85, -HALF_W + 2.5, HALF_W - 2.5)
+    clamp2(focus.z * 0.55, -HALF_W + 5, HALF_W - 5)
   );
   if (!camInit) {
     camPos.copy(desired);
     camInit = true;
   }
-  camPos.lerp(desired, 1 - Math.exp(-dt * 3.4));
-  const lookTarget = new Vector3(clamp2(focus.x + dir * 4, -HALF_L + 2, HALF_L - 2), 0.6, clamp2(focus.z * 0.9, -HALF_W + 2, HALF_W - 2));
-  camLook.lerp(lookTarget, 1 - Math.exp(-dt * 4));
+  camPos.lerp(desired, 1 - Math.exp(-dt * 3.6));
+  const lookTarget = new Vector3(
+    clamp2(focus.x + dir * 7, -HALF_L + 2, HALF_L - 2),
+    0.9,
+    clamp2(focus.z * 0.8, -HALF_W + 3, HALF_W - 3)
+  );
+  camLook.lerp(lookTarget, 1 - Math.exp(-dt * 4.2));
   camera.position.copy(camPos);
   camera.lookAt(camLook);
 }
@@ -34704,7 +34730,7 @@ function simulate(dt) {
         endMatch();
       }
     }
-    if (input.shootHeld) input.shootPower = Math.min(1, input.shootPower + dt * 1.25);
+    if (input.shootHeld) input.shootPower = Math.min(1, input.shootPower + dt * 1.7);
     if (input.shootReleased) {
       const p2 = game.controlled;
       if (p2 && ball.owner === p2) doShoot(p2, Math.max(0.25, input.shootPower));
