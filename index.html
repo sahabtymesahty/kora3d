@@ -128,6 +128,28 @@
     opacity:0;transform:scale(.9);transition:opacity .18s ease,transform .18s ease}
   #banner.show{opacity:1;transform:scale(1)}
 
+
+  /* ---------------- landscape gate + short screens ---------------- */
+  #rotate{position:fixed;inset:0;z-index:120;display:none;flex-direction:column;align-items:center;justify-content:center;
+    gap:18px;background:rgba(3,5,10,.94);text-align:center;padding:24px}
+  #rotate.show{display:flex}
+  #rotate .ico{width:64px;height:64px;border:3px solid #f5c451;border-radius:12px;position:relative;
+    animation:tilt 2.2s ease-in-out infinite}
+  #rotate .ico:after{content:"";position:absolute;left:6px;right:6px;bottom:6px;height:6px;background:#f5c451;border-radius:3px}
+  @keyframes tilt{0%,60%,100%{transform:rotate(0)}30%{transform:rotate(-90deg)}}
+  #rotate b{font-size:17px;letter-spacing:.02em}
+  #rotate span{font-size:12px;color:#9fb2cc;max-width:320px;line-height:1.7}
+
+  @media (max-height:560px){
+    .menu-top h1{font-size:clamp(20px,5vh,32px)}
+    .menu-top p{display:none}
+    .card{width:clamp(74px,13vh,104px)}
+    .hint{display:none}
+    .menu-bottom{gap:6px}
+    #btn-start{padding:11px;font-size:14px}
+    .teams{gap:6px}
+  }
+
   /* ---------------- full time ---------------- */
   #fulltime{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
     background:rgba(3,5,10,.86);z-index:70;text-align:center;padding:20px}
@@ -141,6 +163,8 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+
+<div id="rotate"><div class="ico"></div><b>لف الجهاز بالعرض</b><span>اللعبة معمولة على الوضع الأفقي. لف التابلت أو الموبايل بالعرض وارجع تاني.</span></div>
 
 <div id="loading">
   <div class="logo">KORA 3D<small>FOOTBALL ENGINE</small></div>
@@ -166,7 +190,7 @@
   </div>
 </div>
 
-<div id="diag"><span id="fps">--</span> FPS · <span id="calls">--</span> calls</div>
+<div id="diag" dir="ltr"><span id="fps">--</span> FPS · <span id="calls">--</span> calls</div>
 <button id="btn-quality">الجودة: متوسطة</button>
 <div id="errbar"></div>
 <div id="banner"></div>
@@ -33642,11 +33666,22 @@ function updatePerf(dt) {
 var scene = new Scene();
 scene.fog = new Fog(66e4, 110, 260);
 var camera = new PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 500);
-addEventListener("resize", () => {
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
+function fitView() {
+  const w = Math.max(320, innerWidth);
+  const h = Math.max(240, innerHeight);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  const baseFov = 45, baseAspect = 16 / 9;
+  camera.fov = camera.aspect > baseAspect ? 2 * Math.atan(Math.tan(baseFov * Math.PI / 360) * (baseAspect / camera.aspect)) * 180 / Math.PI : baseFov;
   camera.updateProjectionMatrix();
-});
+  const rot = document.getElementById("rotate");
+  if (rot) rot.classList.toggle("show", h > w && IS_TOUCH);
+}
+addEventListener("resize", fitView);
+addEventListener("orientationchange", () => setTimeout(fitView, 250));
+if (window.visualViewport) {
+  visualViewport.addEventListener("resize", () => setTimeout(fitView, 60));
+}
 var stadium = buildStadium(scene);
 function ballTexture() {
   const S = 512;
@@ -34387,10 +34422,13 @@ function updateCamera(dt) {
   const p = game.controlled || game.players[0];
   const dir = attackDir(p.team);
   const focus = tmpV.copy(ball.pos).multiplyScalar(0.8).addScaledVector(p.pos, 0.2);
+  const rawX = focus.x - dir * 14.5;
+  const limitX = HALF_L - 2.5;
+  const overshoot = Math.max(0, Math.abs(rawX) - limitX);
   const desired = tmpV2.set(
-    focus.x - dir * 14.5,
-    9.4,
-    clamp2(focus.z * 0.85, -HALF_W - 4, HALF_W + 4)
+    clamp2(rawX, -limitX, limitX),
+    9.4 + overshoot * 0.85,
+    clamp2(focus.z * 0.85, -HALF_W + 2.5, HALF_W - 2.5)
   );
   if (!camInit) {
     camPos.copy(desired);
@@ -34534,6 +34572,7 @@ function startMatch() {
     QUALITY.level = (QUALITY.level + 2) % 3;
     applyQuality();
   });
+  fitView();
   applyQuality();
   renderer.setAnimationLoop(() => {
     try {
@@ -34548,7 +34587,10 @@ function startMatch() {
   window.__quality = QUALITY;
   window.__sim = (secs) => {
     const dt = 1 / 60;
-    for (let t = 0; t < secs; t += dt) simulate(dt);
+    for (let t = 0; t < secs; t += dt) {
+      simulate(dt);
+      if (game.running) updateCamera(dt);
+    }
   };
   window.__ball = ball;
   window.__renderer = renderer;
