@@ -33972,8 +33972,8 @@ function updatePlayer(p, dt, moveVec) {
   p.vel.z += (desired.z - p.vel.z) * Math.min(1, accel * dt / 8);
   p.pos.x += p.vel.x * dt;
   p.pos.z += p.vel.z * dt;
-  p.pos.x = clamp2(p.pos.x, -HALF_L - 3, HALF_L + 3);
-  p.pos.z = clamp2(p.pos.z, -HALF_W - 3, HALF_W + 3);
+  p.pos.x = clamp2(p.pos.x, -HALF_L + 0.6, HALF_L - 0.6);
+  p.pos.z = clamp2(p.pos.z, -HALF_W + 0.6, HALF_W - 0.6);
   const sp = Math.hypot(p.vel.x, p.vel.z);
   p.speed = sp;
   if (sp > 0.4) {
@@ -34028,12 +34028,52 @@ function updateBall(dt) {
     ball.vel.z += ball.spin.x * 0.55 * dt;
     ball.spin.multiplyScalar(Math.exp(-1.2 * dt));
   }
+  const POST_R = 0.07;
   for (const s of [-1, 1]) {
     const gx = s * HALF_L;
-    if (Math.abs(ball.pos.x - gx) < 0.25 && Math.abs(ball.pos.z) < GOAL_HW + 0.2 && ball.pos.y < PITCH.goalHeight) {
-      if (Math.abs(Math.abs(ball.pos.z) - GOAL_HW) < 0.15) {
-        ball.vel.z = -ball.vel.z * 0.6;
+    for (const gz of [-GOAL_HW, GOAL_HW]) {
+      const dx = ball.pos.x - gx, dz = ball.pos.z - gz;
+      const d = Math.hypot(dx, dz) || 1e-3;
+      const minD = POST_R + ball.radius;
+      if (d < minD && ball.pos.y < PITCH.goalHeight + 0.15) {
+        const nx = dx / d, nz = dz / d;
+        ball.pos.x = gx + nx * minD;
+        ball.pos.z = gz + nz * minD;
+        const vn = ball.vel.x * nx + ball.vel.z * nz;
+        if (vn < 0) {
+          ball.vel.x -= 1.65 * vn * nx;
+          ball.vel.z -= 1.65 * vn * nz;
+          ball.spin.multiplyScalar(0.4);
+          showBanner("POST!");
+        }
       }
+    }
+    if (Math.abs(ball.pos.x - gx) < 0.22 && Math.abs(ball.pos.z) < GOAL_HW) {
+      const dy = ball.pos.y - PITCH.goalHeight;
+      const reach = POST_R + ball.radius;
+      if (Math.abs(dy) < reach) {
+        ball.pos.y = PITCH.goalHeight + (dy >= 0 ? reach : -reach);
+        ball.vel.y = -ball.vel.y * 0.5;
+        ball.vel.x *= 0.85;
+        ball.vel.z *= 0.85;
+      }
+    }
+  }
+  if (game.goalLock) {
+    const s = Math.sign(ball.pos.x) || 1;
+    const maxX = HALF_L + PITCH.goalDepth - ball.radius;
+    const maxZ = GOAL_HW - ball.radius;
+    if (Math.abs(ball.pos.x) > maxX) {
+      ball.pos.x = s * maxX;
+      ball.vel.x *= -0.2;
+    }
+    if (Math.abs(ball.pos.z) > maxZ) {
+      ball.pos.z = Math.sign(ball.pos.z) * maxZ;
+      ball.vel.z *= -0.2;
+    }
+    if (ball.pos.y > PITCH.goalHeight - ball.radius) {
+      ball.pos.y = PITCH.goalHeight - ball.radius;
+      ball.vel.y = -Math.abs(ball.vel.y) * 0.3;
     }
   }
   const limX = HALF_L + 2.6, limZ = HALF_W + 2.6;
@@ -34285,6 +34325,31 @@ function aiPlayer(p, dt) {
   if (l > 2) move.set(dx / l, dz / l);
   return move;
 }
+function separatePlayers() {
+  const R = 0.55;
+  const list = game.players;
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i], b = list[j];
+      let dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
+      let d = Math.hypot(dx, dz);
+      if (d < 1e-4) {
+        dx = 0.01;
+        dz = 0;
+        d = 0.01;
+      }
+      if (d < R) {
+        const push = (R - d) * 0.5;
+        dx /= d;
+        dz /= d;
+        a.pos.x = clamp2(a.pos.x - dx * push, -HALF_L + 0.6, HALF_L - 0.6);
+        a.pos.z = clamp2(a.pos.z - dz * push, -HALF_W + 0.6, HALF_W - 0.6);
+        b.pos.x = clamp2(b.pos.x + dx * push, -HALF_L + 0.6, HALF_L - 0.6);
+        b.pos.z = clamp2(b.pos.z + dz * push, -HALF_W + 0.6, HALF_W - 0.6);
+      }
+    }
+  }
+}
 function nearestOpponent(p) {
   let best = null, bd = 1e9;
   for (const q of game.players) {
@@ -34492,6 +34557,7 @@ function simulate(dt) {
       const mv = aiPlayer(q, dt);
       updatePlayer(q, dt, mv);
     }
+    separatePlayers();
     updateBall(dt);
     checkGoal();
     checkOut(dt);
