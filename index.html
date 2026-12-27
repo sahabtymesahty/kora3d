@@ -33323,7 +33323,8 @@ function createPlayer(baseScene, cfg) {
     add(knee, sph(0.07), skin, null, null, [1, 1, 0.95]);
     attach(lo, knee);
     const shin = new Group();
-    add(shin, cyl(0.07, 0.05, shinLen * 0.95), socks, null, null, [1, 1, 0.95]);
+    add(shin, cyl(0.072, 0.05, shinLen * 0.95), socks, null, null, [1, 1, 0.95]);
+    add(shin, cyl(0.075, 0.073, 0.055, 12), mat(cfg.kit.socks2 || "#ffffff"), [0, shinLen * 0.86, 0], null, [1, 1, 0.95]);
     attach(lo, shin);
     const boot2 = new Group();
     const bg = new BoxGeometry(0.1, 0.22, 0.085);
@@ -33336,10 +33337,11 @@ function createPlayer(baseScene, cfg) {
   add(hipGroup, cyl(0.178, 0.158, 0.3, 16), shorts, [0, -0.2, 0], null, [1, 1, 0.84]);
   attach("Hips", hipGroup);
   const chest = new Group();
-  add(chest, cyl(0.188, 0.152, 0.4, 18), shirt, [0, -0.33, 0], null, [1, 1, 0.76]);
+  add(chest, cyl(0.205, 0.155, 0.42, 18), shirt, [0, -0.35, 0], null, [1, 1, 0.74]);
+  add(chest, cyl(0.208, 0.16, 0.18, 18), shirtDark, [0, -0.13, 0], null, [1, 1, 0.745]);
   add(chest, cyl(0.062, 0.075, 0.045, 12), shirtDark, [0, 0.015, 0], null, [1, 1, 0.9]);
   for (const sx of [-1, 1]) {
-    add(chest, sph(0.072, 12), shirt, [sx * 0.13, -0.03, 0], null, [1, 0.9, 0.85]);
+    add(chest, sph(0.082, 12), shirt, [sx * 0.145, -0.035, 0], null, [1, 0.92, 0.88]);
   }
   attach("Spine2", chest);
   const num = new Mesh(
@@ -33379,10 +33381,10 @@ function createPlayer(baseScene, cfg) {
     attach(handB, hand);
   }
   const neck = new Group();
-  add(neck, cyl(0.05, 0.058, 0.07, 10), skin);
+  add(neck, cyl(0.052, 0.06, 0.055, 10), skin);
   attach("Neck", neck);
   const headGroup = new Group();
-  const R = 0.118;
+  const R = 0.126;
   const head = add(headGroup, sph(R, 22), skin, [0, R * 0.95, 0], null, [1, 1.12, 1.04]);
   const faceParams = {
     skin: cfg.skin,
