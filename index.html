@@ -193,7 +193,7 @@
 <div id="diag" dir="ltr"><span id="fps">--</span> FPS · <span id="calls">--</span> calls</div>
 <button id="btn-quality">الجودة: متوسطة</button>
 <div id="errbar"></div>
-<div id="banner"></div>
+<div id="banner" dir="ltr"></div>
 
 <div id="hud">
   <div class="scoreboard" dir="ltr">
@@ -33830,6 +33830,7 @@ function buildTeams(base, clips) {
       p.setClips(clips);
       p.play(isGK ? "gkIdle" : "idle", 0);
       p.info = info;
+      p.slot = info.slot || info.role;
       scene.add(p.root);
       game.players.push(p);
     });
@@ -34231,22 +34232,38 @@ function switchControl(p) {
 }
 function formationSpot(p, ballPos) {
   const dir = attackDir(p.team);
-  const base = p.home.clone();
-  base.x += clamp2(ballPos.x * 0.22 * dir, -6, 6) * dir;
-  base.z += clamp2((ballPos.z - base.z) * 0.25, -6, 6);
-  base.x = clamp2(base.x, -HALF_L + 3, HALF_L - 3);
-  base.z = clamp2(base.z, -HALF_W + 3, HALF_W - 3);
-  return base;
+  const ballAtt = ballPos.x * dir;
+  const slot = p.slot || (p.isGK ? "GK" : "CM");
+  let x, z;
+  if (slot === "ST") {
+    x = clamp2(ballAtt + 11, -6, HALF_L - 5);
+    z = clamp2(ballPos.z * 0.45 + (p.home.z >= 0 ? 2 : -2), -12, 12);
+  } else if (slot === "CM") {
+    x = clamp2(ballAtt - 5, -HALF_L + 12, HALF_L - 12);
+    z = clamp2(ballPos.z * 0.55, -14, 14);
+  } else if (slot === "LB" || slot === "RB") {
+    const side = slot === "LB" ? -1 : 1;
+    x = clamp2(ballAtt - 15, -HALF_L + 6, 2);
+    z = clamp2(ballPos.z * 0.35 + side * 7.5, -HALF_W + 3, HALF_W - 3);
+  } else {
+    x = clamp2(ballAtt - 8, -HALF_L + 8, HALF_L - 8);
+    z = clamp2(ballPos.z * 0.5, -HALF_W + 4, HALF_W - 4);
+  }
+  return new Vector3(x * dir, 0, z);
 }
 function aiPlayer(p, dt) {
   const move = new Vector2();
   const dir = attackDir(p.team);
   const ballDist = Math.hypot(ball.pos.x - p.pos.x, ball.pos.z - p.pos.z);
   if (p.isGK) {
-    const gx = ownGoalX(p.team) + dir * 1.2;
-    const tz = clamp2(ball.pos.z * 0.42, -GOAL_HW * 0.8, GOAL_HW * 0.8);
-    const tx = gx + clamp2((ball.pos.x - gx) * 0.04, -1.5, 1.5) * -dir;
-    move.set(clamp2((tx - p.pos.x) * 0.5, -1, 1), clamp2((tz - p.pos.z) * 0.5, -1, 1));
+    const gx = ownGoalX(p.team);
+    const dx2 = ball.pos.x - gx, dz2 = ball.pos.z;
+    const dist = Math.hypot(dx2, dz2) || 1;
+    const off = clamp2(0.9 + (26 - dist) * 0.11, 0.9, 4.2);
+    const ux = dx2 / dist, uz = dz2 / dist;
+    const tx = gx + ux * off;
+    const tz = clamp2(uz * off, -GOAL_HW * 0.95, GOAL_HW * 0.95);
+    move.set(clamp2((tx - p.pos.x) * 0.7, -1, 1), clamp2((tz - p.pos.z) * 0.7, -1, 1));
     const incoming = Math.sign(ball.vel.x) === -dir && Math.abs(ball.vel.x) > 8 && Math.abs(ball.pos.x - ownGoalX(p.team)) < 16;
     if (incoming && p.kickTimer <= 0 && Math.random() < 0.05) {
       p.play("dive", 0.1, 1.2);
@@ -34298,7 +34315,7 @@ function aiPlayer(p, dt) {
     p.sprinting = l2 > 14;
     return move;
   }
-  const pressers = game.players.filter((q) => q.team === p.team && !q.isGK).map((q) => ({ q, d: Math.hypot(q.pos.x - ball.pos.x, q.pos.z - ball.pos.z) })).sort((a, b) => a.d - b.d).slice(0, 2).map((o) => o.q);
+  const pressers = getPressers(p.team);
   const chaser = pressers[0];
   if (chaser === p) {
     const px = ball.pos.x + ball.vel.x * 0.18;
@@ -34361,6 +34378,22 @@ function nearestOpponent(p) {
     }
   }
   return best;
+}
+var presserCache = {};
+function getPressers(team) {
+  const ranked = game.players.filter((q) => q.team === team && !q.isGK).map((q) => ({ q, d: Math.hypot(q.pos.x - ball.pos.x, q.pos.z - ball.pos.z) })).sort((a, b) => a.d - b.d);
+  const cached = presserCache[team];
+  if (cached && ranked[0] && cached[0] && cached[0] !== ranked[0].q) {
+    const cur = ranked.find((o) => o.q === cached[0]);
+    if (cur && ranked[0].d > cur.d - 1.8) {
+      const idx = ranked.indexOf(cur);
+      ranked.splice(idx, 1);
+      ranked.unshift(cur);
+    }
+  }
+  const out = ranked.slice(0, 2).map((o) => o.q);
+  presserCache[team] = out;
+  return out;
 }
 function nearestToBallOfTeam(team) {
   let best = null, bd = 1e9;
@@ -34488,11 +34521,12 @@ function updateCamera(dt) {
   const dir = attackDir(p.team);
   const focus = tmpV.copy(ball.pos).multiplyScalar(0.8).addScaledVector(p.pos, 0.2);
   const rawX = focus.x - dir * 14.5;
-  const limitX = HALF_L - 2.5;
-  const overshoot = Math.max(0, Math.abs(rawX) - limitX);
+  const behind = Math.max(0, Math.abs(rawX) - HALF_L);
+  const camX = behind > 0 ? Math.sign(rawX) * Math.min(Math.abs(rawX), HALF_L + 6.5) : rawX;
+  const camY = 9.4 + Math.min(behind, 7) * 1.05;
   const desired = tmpV2.set(
-    clamp2(rawX, -limitX, limitX),
-    9.4 + overshoot * 0.85,
+    camX,
+    camY,
     clamp2(focus.z * 0.85, -HALF_W + 2.5, HALF_W - 2.5)
   );
   if (!camInit) {
@@ -34500,7 +34534,7 @@ function updateCamera(dt) {
     camInit = true;
   }
   camPos.lerp(desired, 1 - Math.exp(-dt * 3.4));
-  const lookTarget = new Vector3(focus.x + dir * 4, 0.6, focus.z * 0.9);
+  const lookTarget = new Vector3(clamp2(focus.x + dir * 4, -HALF_L + 2, HALF_L - 2), 0.6, clamp2(focus.z * 0.9, -HALF_W + 2, HALF_W - 2));
   camLook.lerp(lookTarget, 1 - Math.exp(-dt * 4));
   camera.position.copy(camPos);
   camera.lookAt(camLook);
