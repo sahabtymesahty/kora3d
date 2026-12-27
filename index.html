@@ -34616,8 +34616,15 @@ function updateControl(dt) {
   if (game.switchCooldown > 0) return;
   const owner = ball.owner;
   let target = null;
-  if (owner && owner.team === 0) target = owner;
-  else target = nearestToBallOfTeam(0);
+  if (owner && owner.team === 0) {
+    target = owner;
+  } else {
+    const outfield = game.players.filter((q) => q.team === 0 && !q.isGK).map((q) => ({ q, d: Math.hypot(q.pos.x - ball.pos.x, q.pos.z - ball.pos.z) })).sort((a, b) => a.d - b.d)[0];
+    const gk = game.players.find((q) => q.team === 0 && q.isGK);
+    const gkDist = gk ? Math.hypot(gk.pos.x - ball.pos.x, gk.pos.z - ball.pos.z) : 99;
+    const nearOwnGoal = Math.abs(ball.pos.x - ownGoalX(0)) < 11;
+    target = gk && nearOwnGoal && gkDist < (outfield ? outfield.d - 1.5 : 99) ? gk : outfield ? outfield.q : null;
+  }
   if (!target || target === game.controlled) return;
   const dNew = Math.hypot(target.pos.x - ball.pos.x, target.pos.z - ball.pos.z);
   const dCur = Math.hypot(game.controlled.pos.x - ball.pos.x, game.controlled.pos.z - ball.pos.z);
