@@ -33922,8 +33922,9 @@ function targetGoalX(team) {
   return team === 0 ? HALF_L : -HALF_L;
 }
 function playerSpeed(p) {
-  const base = p.isGK ? 5.4 : 6.1;
-  return p.sprinting ? base + 2.7 : base;
+  const base = p.isGK ? 5.2 : 6.1;
+  const aiPenalty = p.team === 1 && p !== game.controlled ? 0.35 : 0;
+  return (p.sprinting ? base + 2.7 : base) - aiPenalty;
 }
 function updatePlayer(p, dt, moveVec) {
   if (p.sprinting && moveVec.lengthSq() > 0.01) p.stamina = clamp2(p.stamina - dt * 0.14, 0, 1);
@@ -34028,6 +34029,26 @@ function updateBall(dt) {
       ball.lastTouch = p;
     }
   }
+  for (const gk of game.players) {
+    if (!gk.isGK) continue;
+    const dx = ball.pos.x - gk.pos.x, dz = ball.pos.z - gk.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 1.45 || ball.pos.y > 2.2) continue;
+    const toGoal = Math.sign(ownGoalX(gk.team) - ball.pos.x) || 1;
+    if (Math.sign(ball.vel.x) !== toGoal) continue;
+    if (Math.abs(ball.vel.x) < 5) continue;
+    ball.vel.x = -toGoal * (5.5 + Math.random() * 5);
+    ball.vel.z = (Math.random() - 0.5) * 9;
+    ball.vel.y = 1.6 + Math.random() * 3;
+    ball.spin.set(0, 0, 0);
+    ball.lastTouch = gk;
+    if (gk.kickTimer <= 0) {
+      gk.play("dive", 0.08, 1.15);
+      gk.kickTimer = 0.9;
+    }
+    showBanner("SAVE!");
+    break;
+  }
   const near = nearestPlayerToBall(null, 1.15);
   ball.owner = null;
   if (near && ball.pos.y < 0.75) {
@@ -34046,6 +34067,21 @@ function updateBall(dt) {
     }
     ball.vel.y = Math.max(ball.vel.y, 0);
     ball.lastTouch = near;
+  }
+  const speedNow = Math.hypot(ball.vel.x, ball.vel.z);
+  if (!ball.owner && speedNow < 0.9 && ball.pos.y < 0.4) {
+    ball.idle = (ball.idle || 0) + dt;
+  } else {
+    ball.idle = 0;
+  }
+  if (ball.idle > 3) {
+    ball.idle = 0;
+    const toCentre = Math.atan2(-ball.pos.x, -ball.pos.z);
+    const push = 6;
+    ball.pos.x += Math.sin(toCentre) * push;
+    ball.pos.z += Math.cos(toCentre) * push;
+    ball.vel.set(Math.sin(toCentre) * 3, 2.5, Math.cos(toCentre) * 3);
+    showBanner("DROP BALL");
   }
   const sp = Math.hypot(ball.vel.x, ball.vel.z);
   if (sp > 0.05) {
@@ -34155,9 +34191,18 @@ function aiPlayer(p, dt) {
         p.sprinting = d < 4;
       }
     }
+    const ownDist = Math.abs(ownGoalX(p.team) - p.pos.x);
+    if (ownDist < 24) {
+      const presser = nearestOpponent(p);
+      const pd = presser ? Math.hypot(presser.pos.x - p.pos.x, presser.pos.z - p.pos.z) : 99;
+      if (pd < 4.5) {
+        kickBall(p, dir, (Math.random() - 0.5) * 0.5, 21 + Math.random() * 5, 8 + Math.random() * 3);
+        return move;
+      }
+    }
     const gdist = Math.abs(targetGoalX(p.team) - p.pos.x);
-    if (gdist < 24 && Math.random() < 0.012) {
-      doShoot(p, clamp2(1.05 - gdist / 26, 0.45, 1));
+    if (gdist < 19 && Math.random() < 35e-4) {
+      doShoot(p, clamp2(0.95 - gdist / 30, 0.35, 0.85));
       return move;
     }
     if (opp && Math.hypot(opp.pos.x - p.pos.x, opp.pos.z - p.pos.z) < 3.2 && Math.random() < 0.02) {
@@ -34178,7 +34223,8 @@ function aiPlayer(p, dt) {
     p.sprinting = l2 > 14;
     return move;
   }
-  const chaser = nearestToBallOfTeam(p.team);
+  const pressers = game.players.filter((q) => q.team === p.team && !q.isGK).map((q) => ({ q, d: Math.hypot(q.pos.x - ball.pos.x, q.pos.z - ball.pos.z) })).sort((a, b) => a.d - b.d).slice(0, 2).map((o) => o.q);
+  const chaser = pressers[0];
   if (chaser === p) {
     const px = ball.pos.x + ball.vel.x * 0.18;
     const pz = ball.pos.z + ball.vel.z * 0.18;
@@ -34186,6 +34232,15 @@ function aiPlayer(p, dt) {
     const l2 = Math.hypot(dx2, dz2) || 1;
     move.set(dx2 / l2, dz2 / l2);
     p.sprinting = ballDist > 4;
+    return move;
+  }
+  if (pressers[1] === p) {
+    const tx = ball.pos.x + (ownGoalX(p.team) - ball.pos.x) * 0.35;
+    const tz = ball.pos.z * 0.7;
+    const dx2 = tx - p.pos.x, dz2 = tz - p.pos.z;
+    const l2 = Math.hypot(dx2, dz2) || 1;
+    if (l2 > 1.5) move.set(dx2 / l2, dz2 / l2);
+    p.sprinting = l2 > 6;
     return move;
   }
   const spot = formationSpot(p, ball.pos);
